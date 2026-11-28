@@ -24,6 +24,8 @@ code.f { background: #eef2ff; color: #2b3f9e; }
 .top h1 { margin: 0 0 6px; font-size: 26px; }
 .top .lead { margin: 0 0 18px; color: #c5cbd8; max-width: 900px; }
 .top code { background: #2d3546; color: #fff; }
+a.world-link { color: #d7e2ff; font-weight: 650; text-decoration: none; border-bottom: 1px solid #8aa0d8; white-space: nowrap; }
+a.world-link:hover { color: #fff; }
 .steps { display: flex; gap: 4px; overflow-x: auto; padding-bottom: 10px; }
 .steps a { color: #c5cbd8; text-decoration: none; padding: 6px 12px; border-radius: 6px; white-space: nowrap; font-size: 14px; }
 .steps a:hover { background: #2d3546; color: #fff; }

@@ -99,6 +99,47 @@ class Session:
             return None
         return [{'W': rounded(layer.W, 4), 'b': rounded(layer.b[0], 4)} for layer in self.model.layers]
 
+    def world(self, index):
+        # One forward pass, unpacked so the 3D view can walk every neuron of this example.
+        with self.lock:
+            self.require_model()
+            model = self.model
+            n = len(self.valid.frame)
+            index = int(np.clip(index, 0, n - 1))
+            x_raw = self.valid.X[index:index + 1]
+            y = int(self.valid.y[index])
+            x = model.normalize(x_raw)
+            P = model.forward(x)
+            layers = [{
+                'name': 'input',
+                'kind': 'features',
+                'labels': list(Dataset.FEATURES),
+                'A': rounded(x[0], 5),
+                'raw': rounded(x_raw[0], 5),
+            }]
+            for i, layer in enumerate(model.layers):
+                count = int(layer.W.shape[1])
+                if layer.output:
+                    name, kind = 'output', 'softmax'
+                    labels = ['P(B)', 'P(M)']
+                else:
+                    name, kind = f'hidden {i + 1}', model.activation
+                    labels = [f'neuron {k}' for k in range(count)]
+                layers.append({
+                    'name': name, 'kind': kind, 'labels': labels,
+                    'Z': rounded(layer.Z[0], 5), 'A': rounded(layer.A[0], 5),
+                    'b': rounded(layer.b[0], 5), 'W': rounded(layer.W, 5),
+                })
+            return {
+                'index': index,
+                'id': str(self.valid.frame['id'].iloc[index]),
+                'label': Dataset.CLASSES[y],
+                'pred': Dataset.CLASSES[int(np.argmax(P[0]))],
+                'P': rounded(P[0], 6),
+                'valid_rows': n,
+                'layers': layers,
+            }
+
     def train_stream(self, cfg, emit):
         with self.lock:
             layers = [int(n) for n in cfg['layers']]
@@ -254,6 +295,7 @@ class Handler(SimpleHTTPRequestHandler):
             '/api/normalize': lambda: s.normalization(int(q.get('feature', 0))),
             '/api/walkthrough': lambda: s.walkthrough(int(q.get('index', 0))),
             '/api/predict': lambda: s.prediction(),
+            '/api/world': lambda: s.world(int(q.get('index', 0))),
         }
         if url.path == '/api/train':
             return self.stream_training(q)

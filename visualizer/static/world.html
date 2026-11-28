@@ -1,0 +1,35 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Walk the perceptron</title>
+  <link rel="stylesheet" href="world.css?v=4">
+</head>
+<body>
+<canvas id="view" tabindex="0"></canvas>
+<div id="cross"></div>
+<div id="top">
+  <div class="card">
+    <h1 id="topo">Multilayer perceptron</h1>
+    <p id="ex-meta"></p>
+    <p id="ex-class"></p>
+  </div>
+  <div class="card row">
+    <button type="button" id="prev">Prev</button>
+    <button type="button" id="next">Next</button>
+    <button type="button" id="reset">Entrance</button>
+    <a href="index.html">Back to the steps</a>
+  </div>
+</div>
+<div id="hint" class="card">Trackpad: drag with one finger to rotate, or swipe with two fingers. Pinch to zoom.
+  Shift + drag pans. F fits the view. Double-click a neuron, or E, steps inside. Q leaves.
+  Arrow keys rotate too.</div>
+<div id="look" class="card"></div>
+<aside id="panel" class="card" hidden></aside>
+<div id="veil"></div>
+<div id="boot"><p id="boot-text">Loading the network…</p></div>
+<script src="vendor/three.min.js"></script>
+<script src="world.js?v=5"></script>
+</body>
+</html>

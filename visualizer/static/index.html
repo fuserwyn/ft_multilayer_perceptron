@@ -12,7 +12,8 @@
     <h1>Multilayer Perceptron, step by step</h1>
     <p class="lead">Breast cancer diagnosis (Wisconsin dataset): every stage of the pipeline, computed live by the
       project's own <code>mlp</code> package: data, split, normalisation, network, feedforward, backpropagation,
-      gradient descent and prediction.</p>
+      gradient descent and prediction.
+      <a class="world-link" href="world.html">Walk inside the network</a>.</p>
     <nav class="steps" id="nav"></nav>
   </div>
 </header>
@@ -78,7 +79,8 @@
       weighted sum of all outputs of the previous layer plus a bias, then applies an activation function.
       Hidden layers use sigmoid / tanh / ReLU; the output layer has 2 neurons (B, M) with <b>softmax</b>, which turns
       the two scores into probabilities that sum to 1. A layer with <i>n_in</i> inputs and <i>n_out</i> neurons
-      holds a weight matrix <code>W</code> of shape (n_in, n_out) and a bias vector <code>b</code> of length n_out.</p>
+      holds a weight matrix <code>W</code> of shape (n_in, n_out) and a bias vector <code>b</code> of length n_out.
+      <a href="world.html">Open the 3D network</a> to walk between the layers and step inside a neuron.</p>
     <div class="controls">
       <label>Hidden layers <input id="nn-layers" value="24,24"></label>
       <label>Activation <select id="nn-act"><option>sigmoid</option><option>tanh</option><option>relu</option></select></label>
