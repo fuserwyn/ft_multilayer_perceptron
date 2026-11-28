@@ -11,7 +11,7 @@ TRAIN_CSV = data/data_train.csv
 VALID_CSV = data/data_valid.csv
 MODEL     = saved_model.npz
 
-.PHONY: all install explore split train predict test clean fclean re help
+.PHONY: all install explore split train predict test visual docker-build docker-visual docker-pipeline docker-test clean fclean re help
 
 all: predict
 
@@ -42,9 +42,29 @@ predict: $(MODEL)
 
 test:
 	$(PYTHON) tests/test_mlp.py
+	$(PYTHON) tests/test_components.py
+
+# Step-by-step web visualizer on http://localhost:$(PORT)
+PORT  ?= 8000
+IMAGE ?= ft_mlp
+
+visual:
+	$(PYTHON) visualizer/server.py --port $(PORT)
+
+docker-build:
+	docker build -t $(IMAGE) .
+
+docker-visual: docker-build
+	docker run --rm -it -p $(PORT):8000 $(IMAGE)
+
+docker-pipeline: docker-build
+	docker run --rm $(IMAGE) sh -c "python app/split_data.py && python app/train_mlp.py --no_show $(ARGS) && python app/predict.py"
+
+docker-test: docker-build
+	docker run --rm $(IMAGE) sh -c "python tests/test_mlp.py && python tests/test_components.py"
 
 clean:
-	rm -rf __pycache__ mlp/__pycache__ app/__pycache__ tests/__pycache__ learning_curves.png training_history.csv
+	rm -rf __pycache__ mlp/__pycache__ app/__pycache__ tests/__pycache__ visualizer/__pycache__ .pytest_cache learning_curves.png training_history.csv
 
 fclean: clean
 	rm -f $(TRAIN_CSV) $(VALID_CSV) $(MODEL)
@@ -58,5 +78,9 @@ help:
 	@echo "make train     train and save saved_model.npz   (ARGS='--layer 24 24 24 --epochs 84')"
 	@echo "               bonus: ARGS='--optimizer adam --learning_rate 0.001 --early_stopping 15'"
 	@echo "make predict   evaluate the model on data/data_valid.csv"
-	@echo "make test      unit tests + gradient check"
+	@echo "make test      unit tests, gradient check, end-to-end tests"
+	@echo "make visual   step-by-step web visualizer on http://localhost:8000"
+	@echo "make docker-visual    same visualizer inside a Docker container"
+	@echo "make docker-pipeline  split + train + predict inside the container"
+	@echo "make docker-test      run the tests inside the container"
 	@echo "make fclean    remove every generated file"

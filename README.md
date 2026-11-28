@@ -1,115 +1,402 @@
 # Multilayer Perceptron
 
-A multilayer perceptron written from scratch with numpy. It classifies breast
-tumours as malignant (**M**) or benign (**B**) using the Wisconsin Breast Cancer dataset.
+A multilayer perceptron written **from scratch with numpy** (no machine-learning library).
+It reads measurements of breast cell nuclei and predicts whether a tumour is
+**malignant (M)** or **benign (B)**.
 
-## Layout
+![Visualizer: network and training](docs/screenshots/training.png)
 
-| layer | path | purpose |
-|---|---|---|
-| data | `data/` | the raw dataset, and the train/validation split |
-| domain | `mlp/` | classes: `Dataset`, `DenseLayer`, `Sigmoid`/`ReLU`/`Tanh`/`Softmax`, `SGD`/`Adam`, `MLP`, `Trainer` |
-| application | `app/` | `DataSplitter`, `TrainingProgram`, `Predictor` |
-| tests | `tests/` | unit tests, including a numerical gradient check |
-| docs | `docs/` | the subject |
+## Contents
 
-## Usage
+1. [The dataset](#1-the-dataset)
+2. [Project layout](#2-project-layout)
+3. [Quick start](#3-quick-start)
+4. [How the pipeline works, step by step](#4-how-the-pipeline-works-step-by-step)
+5. [The algorithm in detail](#5-the-algorithm-in-detail)
+6. [Bonuses](#6-bonuses)
+7. [Visualizer (local or in Docker)](#7-visualizer-local-or-in-docker)
+8. [Tests](#8-tests)
+9. [Results](#9-results)
+10. [Evaluation checklist](#10-evaluation-checklist)
+11. [Questions asked at the defense](#11-questions-asked-at-the-defense)
 
-```bash
-make install        # numpy, pandas, matplotlib
-make split          # or: python3 app/split_data.py --dataset data/data.csv --valid_ratio 0.2 --seed 42
-make train          # or: python3 app/train_mlp.py
-make predict        # or: python3 app/predict.py --model saved_model.npz --dataset data/data_valid.csv
-make test
+---
+
+## 1. The dataset
+
+`data/data.csv` is the **Wisconsin Diagnostic Breast Cancer** dataset provided with the subject:
+569 rows, 32 columns, no header, no missing values.
+
+| column | content |
+|---|---|
+| 1 | `id`: patient sample number (not used for learning) |
+| 2 | `diagnosis`: the label to predict, `M` (malignant, 212 rows, 37%) or `B` (benign, 357 rows, 63%) |
+| 3–32 | 30 real-valued features computed from a digitised image of a fine-needle aspirate of a breast mass |
+
+The 30 features are **10 characteristics of the cell nuclei**, each given three times:
+the **mean** over all nuclei in the image, the **standard error** (`_se`) and the **worst**
+(mean of the three largest values):
+
+| characteristic | meaning |
+|---|---|
+| radius | mean distance from the centre to the border |
+| texture | standard deviation of grey-scale values |
+| perimeter, area | size of the nucleus |
+| smoothness | local variation in radius lengths |
+| compactness | perimeter² / area − 1 |
+| concavity | severity of concave portions of the contour |
+| concave points | number of concave portions of the contour |
+| symmetry | symmetry of the nucleus |
+| fractal dimension | "coastline approximation" − 1 |
+
+The raw values have very different scales (area ≈ 100–2500, smoothness ≈ 0.05–0.16), which is why the
+data must be **normalised** before training. Malignant nuclei are larger and more irregular: the most
+informative features are `concave_points_worst`, `perimeter_worst`, `concave_points_mean` and
+`radius_worst` (correlation with the label ≈ 0.78–0.79).
+
+`python3 app/prepare_data.py` (or `make explore`) prints an analysis of the file: shape, types,
+missing values, class balance and basic statistics.
+
+## 2. Project layout
+
+```
+ft_multilayer_perceptron/
+├── data/data.csv            dataset from the subject
+├── mlp/                     the neural network library (numpy only)
+│   ├── dataset.py           Dataset: read/validate the CSV, one-hot labels, stratified split
+│   ├── activations.py       Sigmoid, Tanh, ReLU (+ derivatives), Softmax
+│   ├── initializers.py      heUniform, heNormal, xavierUniform
+│   ├── layers.py            DenseLayer: forward Z = A·W + b, backward dW, db, dA
+│   ├── losses.py            CategoricalCrossentropy, BinaryCrossentropy, Metrics (precision, recall, F1)
+│   ├── optimizers.py        SGD (plain gradient descent), Adam
+│   ├── network.py           MLP: layers, Normalizer, forward, backward, step, save/load
+│   └── training.py          Trainer (epochs, mini-batches), EarlyStopping, History, LearningCurves
+├── app/                     the three programs required by the subject
+│   ├── split_data.py        program 1: dataset -> data_train.csv + data_valid.csv
+│   ├── train_mlp.py         program 2: train, print metrics per epoch, save model, show curves
+│   ├── predict.py           program 3: load model + dataset, predict, binary cross-entropy
+│   ├── prepare_data.py      dataset exploration
+│   └── printer.py           console output of prepare_data and predict
+├── visualizer/              step-by-step web visualizer (server + page)
+├── tests/                   unit tests, gradient check, end-to-end tests
+├── docs/                    subject and screenshots
+├── Dockerfile, requirements.txt, Makefile
 ```
 
-The architecture and hyper-parameters are set with arguments (at least 2 hidden layers):
+## 3. Quick start
+
+```bash
+make install        # numpy, pandas, matplotlib (requirements.txt)
+make split          # program 1
+make train          # program 2  (metrics every epoch, then the learning curves window)
+make predict        # program 3  (binary cross-entropy on the validation set)
+make test
+make visual         # web visualizer on http://localhost:8000
+```
+
+The same commands without `make`:
+
+```bash
+python3 app/split_data.py --dataset data/data.csv --valid_ratio 0.2 --seed 42
+python3 app/train_mlp.py  --layer 24 24 --epochs 70 --learning_rate 0.0314 --batch_size 8
+python3 app/predict.py    --model saved_model.npz --dataset data/data_valid.csv
+```
+
+### Training options
 
 ```bash
 python3 app/train_mlp.py --layer 24 24 24 --epochs 84 --loss categoricalCrossentropy \
-                         --batch_size 8 --learning_rate 0.0314 --activation sigmoid
-# --activation sigmoid|tanh|relu   --weights_init heUniform|heNormal|xavierUniform
-# --optimizer sgd|adam            --early_stopping 15
-# --no_show   save the plot without opening a window
-make train ARGS="--layer 32 16 --activation relu"
+                         --batch_size 8 --learning_rate 0.0314
 ```
 
-Bonus flags, off unless you ask for them:
+| option | default | meaning |
+|---|---|---|
+| `--train`, `--valid` | `data/data_train.csv`, `data/data_valid.csv` | the two parts written by `split_data.py` |
+| `--dataset FILE` | – | instead of `--train/--valid`: one CSV, split here with `--valid_ratio` |
+| `--layer N N …` | `24 24` | hidden layer sizes, **at least two** |
+| `--epochs` | 70 | full passes over the training set |
+| `--batch_size` | 8 | examples per gradient step |
+| `--learning_rate` | 0.0314 | step size of gradient descent |
+| `--activation` | `sigmoid` | hidden activation: `sigmoid`, `tanh`, `relu` (the output is always softmax) |
+| `--weights_init` | `heUniform` | `heUniform`, `heNormal`, `xavierUniform` |
+| `--loss` | `categoricalCrossentropy` | training loss |
+| `--optimizer` | `sgd` | `sgd` or `adam` (bonus) |
+| `--early_stopping P` | 0 (off) | stop after P epochs without validation improvement (bonus) |
+| `--seed` | 42 | weights initialisation and shuffling |
+| `--model` | `saved_model.npz` | where the model is saved |
+| `--history` | `training_history.csv` | metrics of every epoch (bonus) |
+| `--compare A.csv …` | – | draw earlier runs on the same graphs (bonus) |
+| `--no_show` | – | save the curves to `learning_curves.png` without opening a window |
+
+`predict.py` options: `--model`, `--dataset`, `--output preds.csv` (write every prediction), `-v` (print them).
+
+### What the model file contains
+
+`saved_model.npz` stores everything needed to predict, nothing is hard-coded:
+- the **topology**: layer sizes, hidden activation, output activation (softmax), initialiser, optimizer, classes, feature names, training parameters;
+- the **weights** `W0…Wn` and **biases** `b0…bn` of every layer;
+- the **normalisation** `mean` and `std`, computed on the training set.
+
+## 4. How the pipeline works, step by step
+
+```
+data.csv ──► 1. split ──► data_train.csv ──► 2. train ──► saved_model.npz ──► 3. predict ──► BCE
+                     └──► data_valid.csv ────────┘  (validation every epoch)      ▲
+                                                                                 any CSV
+```
+
+### Step 1. Split (`app/split_data.py`)
+1. Read the CSV and check that every diagnosis is `M` or `B`.
+2. Separate the row indices of each class.
+3. Shuffle each class with the seed, take `valid_ratio` of each class for validation (stratified split).
+4. Write `data/data_train.csv` (456 rows) and `data/data_valid.csv` (113 rows), in the raw format.
+
+The validation set is never used to update the weights: it measures how the model behaves on unknown examples.
+
+### Step 2. Training (`app/train_mlp.py`)
+1. Load the two sets, print `x_train shape` and `x_valid shape`.
+2. Build the network `30 → hidden… → 2`, initialise the weights with the chosen initialiser and the seed.
+3. Learn the normalisation (`mean`, `std` of every feature) **on the training set only**.
+4. For each epoch:
+   1. shuffle the training set and cut it into mini-batches;
+   2. for each mini-batch: **feedforward → loss → backpropagation → gradient descent step**;
+   3. measure loss, accuracy, precision, recall and F1 on both sets and print the epoch line
+      `epoch 07/70 - loss: 0.1532 - val_loss: 0.1610 - acc: … - val_acc: …`;
+   4. with early stopping, keep the best weights and stop when the validation loss stalls.
+5. Save the model (topology + weights + normalisation), the history CSV, and display the two learning curves (loss and accuracy, training and validation).
+
+### Step 3. Prediction (`app/predict.py`)
+1. Load the model file: rebuild the network from the topology, put back the weights and the normalisation.
+2. Load the dataset given with `--dataset` (any CSV in the original format).
+3. Normalise it with the saved `mean`/`std`, run feedforward, get `P(B), P(M)` for every row.
+4. Predict the class with the highest probability.
+5. Evaluate with the **binary cross-entropy** of the subject and print accuracy, precision, recall, F1 and the confusion matrix.
+
+## 5. The algorithm in detail
+
+### Notation
+- `m`: number of examples in a batch; `X`: batch of shape `(m, 30)`, one example per row.
+- Layer `l` has `n_in` inputs and `n_out` neurons: weights `W[l]` of shape `(n_in, n_out)`, bias `b[l]` of shape `(1, n_out)`.
+- `Z[l]`: weighted sums of layer `l`; `A[l]`: its outputs (activations); `A[0] = X`.
+- `Y`: one-hot labels, `B → [1, 0]`, `M → [0, 1]`; `P`: output probabilities.
+
+### 5.1 Preprocessing: z-score normalisation
+```
+x' = (x − mean) / std          mean, std: per feature, training set only (std = 0 → 1)
+```
+After it every feature has mean 0 and standard deviation 1, so no feature dominates the weighted sums
+and gradient descent converges much faster. The same `mean`/`std` are reused for validation and test data.
+
+### 5.2 Weight initialisation
+Weights are random (never all equal: identical neurons would receive identical gradients and stay identical),
+biases start at 0.
+```
+heUniform      W ~ U(−√(6/n_in), +√(6/n_in))
+heNormal       W ~ N(0, √(2/n_in))
+xavierUniform  W ~ U(−√(6/(n_in+n_out)), +√(6/(n_in+n_out)))
+```
+The scale keeps the variance of the signal roughly constant from layer to layer.
+
+### 5.3 The perceptron (one neuron)
+```
+z = Σ_k a_k · w_k + b          weighted sum of the previous layer's outputs, plus the bias
+a = f(z)                        activation
+```
+Activations and their derivatives (needed by backpropagation):
+```
+sigmoid  f(z) = 1 / (1 + e^−z)        f'(z) = f(z)·(1 − f(z))
+tanh     f(z) = tanh(z)               f'(z) = 1 − tanh²(z)
+relu     f(z) = max(0, z)             f'(z) = 1 if z > 0 else 0
+```
+
+### 5.4 Feedforward (`MLP.forward`, `DenseLayer.forward`)
+The whole batch goes through the network with matrix products:
+```
+for each layer l = 1 … L:
+    Z[l] = A[l−1] · W[l] + b[l]            (m, n_out)
+    A[l] = f(Z[l])                          hidden layers
+A[L] = P = softmax(Z[L])                    output layer
+softmax(z)_k = e^{z_k − max z} / Σ_j e^{z_j − max z}
+```
+Softmax turns the two output scores into a probability distribution (positive, summing to 1).
+Subtracting `max z` does not change the result but prevents overflow in `exp`.
+Every `Z[l]` and `A[l−1]` is kept in the layer, because backpropagation needs them.
+
+### 5.5 Loss
+Training minimises the **categorical cross-entropy**:
+```
+L = −1/m Σ_i Σ_k Y_ik · log P_ik
+```
+Evaluation uses the **binary cross-entropy** of the subject, with `p = P(M)` and `y = 1` for M:
+```
+E = −1/N Σ_n [ y_n log p_n + (1 − y_n) log(1 − p_n) ]
+```
+With two softmax outputs both formulas give the same value (checked by the tests).
+Probabilities are clipped to `[1e−15, 1 − 1e−15]` so that `log(0)` never happens.
+A confident wrong prediction costs a lot: `−log(0.01) ≈ 4.6`, while `−log(0.9) ≈ 0.1`.
+
+### 5.6 Backpropagation (`MLP.backward`, `DenseLayer.backward`)
+Backpropagation computes `∂L/∂W` and `∂L/∂b` for every layer with the **chain rule**, from the output back to the input.
+
+**Output layer.** For softmax followed by cross-entropy the derivative of the loss with respect to `Z[L]` simplifies to
+```
+dZ[L] = (P − Y) / m
+```
+**Every layer, from the last to the first:**
+```
+dW[l]   = A[l−1]ᵀ · dZ[l]              (n_in, n_out), same shape as W[l]
+db[l]   = Σ_rows dZ[l]                  (1, n_out)
+dA[l−1] = dZ[l] · W[l]ᵀ                 the error sent to the previous layer
+dZ[l−1] = dA[l−1] ⊙ f'(Z[l−1])          through the activation (⊙ = element-wise)
+```
+Why it works: `L` depends on `W[l]` only through `Z[l]`, and `∂Z[l]/∂W[l] = A[l−1]`, so
+`∂L/∂W[l] = A[l−1]ᵀ · ∂L/∂Z[l]`; the error of a hidden neuron is the sum of the errors of the neurons it
+feeds, weighted by the connecting weights, times the slope of its activation.
+
+The tests compare these gradients with a numerical estimate `(L(w + ε) − L(w − ε)) / 2ε` for every weight
+(relative error < 1e−6 for sigmoid, tanh and relu).
+
+### 5.7 Gradient descent (`SGD.step`)
+The gradient points towards increasing loss, so every parameter takes a small step the other way:
+```
+W[l] ← W[l] − learning_rate · dW[l]
+b[l] ← b[l] − learning_rate · db[l]
+```
+**Mini-batch gradient descent:** each epoch shuffles the training set and cuts it into batches of
+`batch_size`; one update is done per batch (456 / 8 = 57 updates per epoch). Small batches give
+noisy but frequent steps, the whole set gives exact but rare steps.
+- learning rate too large → the loss oscillates or diverges;
+- learning rate too small → training is very slow.
+
+### 5.8 One training step, all together
+```
+batch X, Y
+  → Z1 = X·W1 + b1, A1 = f(Z1) → … → P = softmax(Z_L)     feedforward
+  → L = cross-entropy(Y, P)                                loss
+  → dZ_L = (P − Y)/m → dW, db for every layer              backpropagation
+  → W ← W − lr·dW, b ← b − lr·db                           gradient descent
+```
+
+### 5.9 Overfitting
+The model **overfits** when it learns the training set by heart (noise included) instead of the general
+pattern: the training loss keeps decreasing while the validation loss stops improving and starts to rise.
+The validation curve shows it. Remedies: fewer epochs or **early stopping**, a smaller network,
+more data. With the default settings both curves go down together (final loss 0.048 / val_loss 0.087).
+
+## 6. Bonuses
+
+All five bonuses suggested by the subject are implemented and off by default:
+
+| bonus | how to use | code |
+|---|---|---|
+| more complex optimizer: **Adam** | `--optimizer adam --learning_rate 0.001` | `mlp/optimizers.py` |
+| **several learning curves on the same graph** | `--compare run_a.csv run_b.csv` | `LearningCurves` |
+| **history of the metrics** | every epoch is written to `training_history.csv` | `History` |
+| **early stopping** | `--early_stopping 15` (restores the best weights) | `EarlyStopping` |
+| **several metrics** | precision, recall, F1 per epoch; confusion matrix in predict | `Metrics` |
+
+Extra: a step-by-step **web visualizer** that runs in Docker, a numerical gradient check, end-to-end tests.
+
+**Adam** keeps a moving average of the gradient `m` and of its square `v`:
+```
+m ← β1·m + (1 − β1)·g         v ← β2·v + (1 − β2)·g²
+m̂ = m / (1 − β1^t)            v̂ = v / (1 − β2^t)          (bias correction, both start at 0)
+W ← W − lr · m̂ / (√v̂ + ε)     β1 = 0.9, β2 = 0.999, ε = 1e−8
+```
+Each weight gets its own effective step size.
 
 ```bash
-# Adam instead of plain gradient descent. Use a smaller learning rate.
+python3 app/train_mlp.py --no_show --history run_sgd.csv
 python3 app/train_mlp.py --optimizer adam --learning_rate 0.001 --no_show --history run_adam.csv
-
-# Stop when the validation loss stalls, and save the weights from the best epoch.
-python3 app/train_mlp.py --early_stopping 15
-
-# Draw an earlier run on the same loss and accuracy graphs.
-python3 app/train_mlp.py --no_show --compare run_adam.csv
+python3 app/train_mlp.py --early_stopping 15 --compare run_sgd.csv run_adam.csv
 ```
 
-Each epoch is also written to `training_history.csv` (loss, accuracy, precision, recall and F1, on the training set and on the validation set).
+## 7. Visualizer (local or in Docker)
 
-`python3 app/predict.py -v` prints every prediction, and `--output preds.csv` writes them to a file.
+A web page that runs the pipeline with the project's own `mlp` package and **shows and explains every step**:
 
-### What `saved_model.npz` contains
-- the topology: layer sizes, hidden activation, softmax output, weight initialiser, classes;
-- the weights `W0..Wn` and biases `b0..bn`;
-- the normalisation `mean` and `std`, computed on the **training set only**.
+1. **Dataset**: statistics, first rows, class balance, how well each feature separates M and B, histogram of any feature by class.
+2. **Split**: stratified train/validation split with your ratio and seed.
+3. **Normalisation**: the spread of all features before/after, any feature before/after.
+4. **Network**: drawing of the architecture; after training, the edges show the learned weights (red positive, blue negative, width = |w|).
+5. **Training**: live loss and accuracy curves (training and validation), gradient size per layer, the console with the epoch lines, overfitting diagnosis. Every hyper-parameter is editable.
+6. **Feedforward** on one validation example: the values of every layer as coloured cells, one neuron's weighted sum written out with real numbers, the softmax computation.
+7. **Backpropagation**: `P − Y` at the output, the error of every layer going backwards, gradient norms, and one weight update `w − lr·∂L/∂w` with real numbers.
+8. **Prediction**: binary cross-entropy (and the grade it gives on the evaluation scale), accuracy, precision/recall/F1, confusion matrix, distribution of `P(M)`, the examples that cost the most and the misclassified ones (click to open them in steps 6–7).
 
-## Results (defaults: 30 → 24 → 24 → 2, sigmoid, lr 0.0314, batch 8, 70 epochs)
+```bash
+make visual                         # local, http://localhost:8000
+make docker-visual                  # in a container, http://localhost:8000
+# or by hand
+docker build -t ft_mlp .
+docker run --rm -it -p 8000:8000 ft_mlp
+```
+
+The programs and the tests also run in the container:
+
+```bash
+make docker-pipeline                # split + train (--no_show) + predict
+make docker-test
+docker run --rm ft_mlp python app/train_mlp.py --dataset data/data.csv --no_show --layer 32 16
+```
+
+| Feedforward and backpropagation | Prediction |
+|---|---|
+| ![feedforward](docs/screenshots/feedforward_backprop.png) | ![prediction](docs/screenshots/prediction.png) |
+
+Full page: [docs/screenshots/visualizer_full.png](docs/screenshots/visualizer_full.png)
+
+## 8. Tests
+
+```bash
+make test        # python3 tests/test_mlp.py && python3 tests/test_components.py
+```
+- `tests/test_mlp.py`: activations, softmax, losses, shapes, **numerical gradient check**, learning with SGD and Adam, save/load.
+- `tests/test_components.py`: every class separately (initialisers, dense layer, losses, metrics, normaliser, MLP errors, SGD/Adam update rules, early stopping, history, trainer, dataset, stratified split) and **end-to-end runs of the three programs** (split → train → predict, wrong arguments, missing files).
+
+## 9. Results
+
+Defaults: `30 → 24 → 24 → 2`, sigmoid, heUniform, SGD, learning rate 0.0314, batch 8, 70 epochs, seed 42.
 
 ```
 epoch 70/70 - loss: 0.0480 - val_loss: 0.0872 - acc: 0.9912 - val_acc: 0.9735
 binary cross-entropy : 0.0872      accuracy : 0.9735 (110/113)
+precision (M) 0.9535   recall (M) 0.9762   f1 0.9647
 ```
 
----
+On 5 random 80/20 shuffles of the dataset (the procedure of `evaluation.py`), the binary cross-entropy on the
+test part is between **0.056 and 0.094**.
 
-## Evaluation cheat sheet
+## 10. Evaluation checklist
 
-Notation: a batch `X` has shape `(m, 30)`; layer `l` has `W[l]` of shape `(n_in, n_out)` and `b[l]` of shape `(1, n_out)`.
+| item of the scale | where |
+|---|---|
+| at least 2 hidden layers by default, changeable | default `--layer 24 24`; `--layer 24 24 24`; fewer than 2 is refused |
+| dataset split in train / validation | `app/split_data.py` (or `--dataset` in training) |
+| softmax on the output layer | `Softmax` in `mlp/activations.py`, used by the last `DenseLayer` |
+| metrics displayed at each epoch | `epoch xx/yy - loss - val_loss - acc - val_acc - …` |
+| learning curves displayed at the end | loss and accuracy windows, training and validation (`learning_curves.png`) |
+| metrics adapted to binary classification | cross-entropy, accuracy, precision, recall, F1 |
+| the model learns, no overfitting | both losses decrease together (see the curves) |
+| model saved: topology + weights | `saved_model.npz` |
+| prediction loads model and dataset | `predict.py --model … --dataset …` |
+| binary cross-entropy on the test set | printed by `predict.py` |
 
-### Feedforward (`MLP.forward`)
-The data flows through the network layer by layer:
+Evaluation run with the files of `evaluation.py`:
+```bash
+python3 evaluation.py                                    # -> data_training.csv, data_test.csv
+python3 app/train_mlp.py --dataset data_training.csv     # splits it into train / validation itself
+python3 app/predict.py --model saved_model.npz --dataset data_test.csv
 ```
-Z[l] = A[l-1] · W[l] + b[l]        weighted sum (+ bias)
-A[l] = f(Z[l])                      activation (sigmoid / tanh / relu)
-P    = softmax(Z[last])             output: probability distribution over {B, M}
-softmax(z)_k = e^{z_k} / Σ_j e^{z_j}     (max(z) is subtracted before exp to avoid overflow)
-```
-Every `Z` and `A` is cached, because backprop needs them.
 
-### Loss function
-Categorical cross-entropy: `L = -1/m Σ Σ_k Y_k log P_k`, where `Y` holds one-hot labels.
-With two classes this is identical to the subject's binary cross-entropy with `p = P(M)`
-(checked by `test_losses`).
+## 11. Questions asked at the defense
 
-### Backpropagation (`MLP.backward`)
-The chain rule, applied from the output back to the input.
-1. Output layer. For softmax + cross-entropy the derivative simplifies to **`dZ = (P − Y) / m`**.
-2. For each layer, from the last to the first:
-```
-dW[l] = A[l-1]ᵀ · dZ          how much each weight contributes to the error
-db[l] = Σ_batch dZ
-dA    = dZ · W[l]ᵀ             pass the error down to the previous layer
-dZ    = dA ⊙ f'(Z[l-1])        multiply by the activation derivative
-```
-`test_gradient_check` verifies the gradients against `(L(w+ε) − L(w−ε)) / 2ε`.
-
-### Gradient descent (`SGD.step`, called from `MLP.step`)
-`W ← W − lr · dW`, `b ← b − lr · db`. The gradient points towards increasing error, so the step goes the opposite way. This is the default (`--optimizer sgd`). `Trainer` runs it once per mini-batch.
-
-Adam (`--optimizer adam`, class `Adam`) keeps two moving averages: `m` of the gradient and `v` of its square. Both start at 0, so they are bias-corrected (`m̂ = m / (1 − β1^t)`), and the step is `lr · m̂ / (√v̂ + ε)`. A learning rate around 0.001 is the stable one. The moments are not part of the saved model: prediction only needs the weights.
-
-Training uses **mini-batches**: each epoch the data is shuffled and cut into batches of `batch_size`, and the weights are updated after every batch.
-- If `lr` is too large, training diverges or oscillates; if it is too small, training is slow.
-- An epoch is one full pass over the training set.
-
-### Common questions
-- **Why a bias?** It shifts the activation threshold; without it the separating hyperplane always passes through 0.
-- **Why not initialise the weights to zero?** Every neuron in a layer would be identical and receive identical gradients, so the symmetry never breaks. He: `U(±√(6/n_in))`, Xavier: `U(±√(6/(n_in+n_out)))`.
-- **Why normalise?** Features have very different scales (area ~1000, smoothness ~0.1), which unbalances the gradients. mean and std come from the training set only, otherwise information from the validation set leaks into the model.
-- **Why a validation set?** To measure performance on data the model has never seen. If the training loss keeps falling while the validation loss rises, the model is overfitting.
-- **Why softmax?** It turns the output into a probability distribution (non-negative, sums to 1), and combined with cross-entropy it gives the simple gradient `P − Y`.
-- **What is early stopping?** If `--early_stopping 15` is set and the validation loss does not improve for 15 epochs, training stops and the weights from the best epoch are restored. That is the point before the model starts fitting the training set more tightly than the validation set.
-- **Where is the history?** Every epoch is appended to `training_history.csv`. `--compare other.csv` draws that run on the same loss and accuracy graphs.
+- **Feedforward?** Compute the network's output: for each layer, weighted sum of the previous layer's outputs plus bias, then the activation; softmax at the end gives the probabilities. ([5.4](#54-feedforward-mlpforward-denselayerforward))
+- **Backpropagation?** Compute how much every weight contributes to the loss with the chain rule, starting from `P − Y` at the output and passing the error backwards through `Wᵀ` and `f'`. ([5.6](#56-backpropagation-mlpbackward-denselayerbackward))
+- **Gradient descent?** Update every weight against its gradient, `W ← W − lr·dW`, once per mini-batch, repeated for many epochs. ([5.7](#57-gradient-descent-sgdstep))
+- **Overfitting?** The model memorises the training set: training loss down, validation loss up. Detected with the validation curve, prevented with early stopping. ([5.9](#59-overfitting))
+- **Why a bias?** It shifts the activation threshold; without it every neuron's hyperplane would pass through the origin.
+- **Why not zero weights?** All neurons of a layer would stay identical (same gradients): the symmetry never breaks.
+- **Why normalise, and only with training statistics?** Features have scales from 0.001 to 1000; using validation/test statistics would leak information about data the model is not supposed to see.
+- **Why softmax?** It outputs a probability distribution and, with cross-entropy, gives the simple gradient `P − Y`.
+- **Why a validation set?** To measure the model on unseen data and detect overfitting.

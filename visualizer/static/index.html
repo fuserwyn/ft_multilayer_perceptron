@@ -1,0 +1,155 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>MLP Visualizer</title>
+  <link rel="stylesheet" href="style.css">
+</head>
+<body>
+<header class="top">
+  <div class="wrap">
+    <h1>Multilayer Perceptron, step by step</h1>
+    <p class="lead">Breast cancer diagnosis (Wisconsin dataset): every stage of the pipeline, computed live by the
+      project's own <code>mlp</code> package: data, split, normalisation, network, feedforward, backpropagation,
+      gradient descent and prediction.</p>
+    <nav class="steps" id="nav"></nav>
+  </div>
+</header>
+
+<main class="wrap">
+
+  <section id="s1" class="step">
+    <h2><span class="num">1</span> The dataset</h2>
+    <p class="explain">Each row is one breast mass sampled by fine-needle aspiration. Column 1 is an <b>id</b>,
+      column 2 the <b>diagnosis</b> we want to predict (<span class="tag m">M</span> malignant,
+      <span class="tag b">B</span> benign), and the other 30 columns are measurements of the cell nuclei:
+      10 characteristics (radius, texture, perimeter, area, smoothness, compactness, concavity, concave points,
+      symmetry, fractal dimension), each given as <i>mean</i>, <i>standard error</i> and <i>worst</i> value.</p>
+    <div class="grid3" id="ds-stats"></div>
+    <div class="card"><h3>First rows (raw CSV, first 8 columns)</h3><div id="ds-head" class="scroll"></div></div>
+    <div class="grid2">
+      <div class="card"><h3>Class balance</h3><div id="ds-balance"></div>
+        <p class="note">Classes are unbalanced (about 63% / 37%), so the split below keeps this ratio in both parts.</p></div>
+      <div class="card"><h3>How strongly each feature separates M from B</h3><div id="ds-corr"></div>
+        <p class="note">Absolute correlation between the feature and the label. Long bars = informative features.</p></div>
+    </div>
+    <div class="card">
+      <h3>Distribution of one feature by class</h3>
+      <label>Feature <select id="ds-feature"></select></label>
+      <div id="ds-hist"></div>
+      <p class="note" id="ds-hist-note"></p>
+    </div>
+  </section>
+
+  <section id="s2" class="step">
+    <h2><span class="num">2</span> Train / validation split</h2>
+    <p class="explain">The model must be judged on examples it never saw. The data is cut into a <b>training set</b>
+      (used to update the weights) and a <b>validation set</b> (only used to measure). The split is
+      <b>stratified</b>: each class is shuffled and cut separately, so both parts keep the same M/B ratio.
+      A <b>seed</b> makes it repeatable. Program: <code>app/split_data.py</code>.</p>
+    <div class="controls">
+      <label>Validation ratio <input id="sp-ratio" type="number" step="0.05" min="0.05" max="0.5" value="0.2"></label>
+      <label>Seed <input id="sp-seed" type="number" value="42"></label>
+      <button id="sp-run">Split</button>
+    </div>
+    <div class="grid2"><div class="card"><div id="sp-chart"></div></div><div class="card" id="sp-text"></div></div>
+  </section>
+
+  <section id="s3" class="step">
+    <h2><span class="num">3</span> Preprocessing: z-score normalisation</h2>
+    <p class="explain">The raw features live on very different scales (area is in the hundreds, smoothness around 0.1).
+      With such inputs the weighted sums are dominated by a few columns and gradient descent zig-zags.
+      Every feature is rescaled with <code class="f">x' = (x − mean) / std</code>. <b>mean</b> and <b>std</b>
+      are computed on the <b>training set only</b> and saved inside the model, so validation and test data are
+      transformed with exactly the same numbers (no information leaks from them).</p>
+    <div class="card"><h3>Spread (std) of every feature, before and after</h3><div id="nm-scales"></div></div>
+    <div class="card">
+      <h3>One feature before and after</h3>
+      <label>Feature <select id="nm-feature"></select></label>
+      <div class="grid2"><div id="nm-raw"></div><div id="nm-norm"></div></div>
+      <p class="note" id="nm-note"></p>
+    </div>
+  </section>
+
+  <section id="s4" class="step">
+    <h2><span class="num">4</span> The network</h2>
+    <p class="explain">A <b>multilayer perceptron</b> is a stack of fully connected (dense) layers. Each neuron computes a
+      weighted sum of all outputs of the previous layer plus a bias, then applies an activation function.
+      Hidden layers use sigmoid / tanh / ReLU; the output layer has 2 neurons (B, M) with <b>softmax</b>, which turns
+      the two scores into probabilities that sum to 1. A layer with <i>n_in</i> inputs and <i>n_out</i> neurons
+      holds a weight matrix <code>W</code> of shape (n_in, n_out) and a bias vector <code>b</code> of length n_out.</p>
+    <div class="controls">
+      <label>Hidden layers <input id="nn-layers" value="24,24"></label>
+      <label>Activation <select id="nn-act"><option>sigmoid</option><option>tanh</option><option>relu</option></select></label>
+      <label>Weights init <select id="nn-init"><option>heUniform</option><option>heNormal</option><option>xavierUniform</option></select></label>
+    </div>
+    <div class="card"><div id="nn-diagram"></div><p class="note" id="nn-note"></p></div>
+  </section>
+
+  <section id="s5" class="step">
+    <h2><span class="num">5</span> Training: mini-batch gradient descent</h2>
+    <p class="explain">Each <b>epoch</b> shuffles the training set and cuts it into <b>mini-batches</b>. For every batch:
+      (1) <b>feedforward</b> computes the predictions, (2) the <b>loss</b> (categorical cross-entropy) measures the
+      error, (3) <b>backpropagation</b> computes the gradient of the loss with respect to every weight,
+      (4) <b>gradient descent</b> moves every weight a small step against its gradient:
+      <code class="f">W ← W − learning_rate · ∂L/∂W</code>. After each epoch the loss and accuracy are measured on both
+      sets; the curves below update live. Program: <code>app/train_mlp.py</code>.</p>
+    <div class="controls">
+      <label>Optimizer <select id="tr-opt"><option>sgd</option><option>adam</option></select></label>
+      <label>Learning rate <input id="tr-lr" type="number" step="0.001" value="0.0314"></label>
+      <label>Batch size <input id="tr-batch" type="number" value="8"></label>
+      <label>Epochs <input id="tr-epochs" type="number" value="70"></label>
+      <label>Early stopping <input id="tr-early" type="number" value="0" title="patience, 0 = off"></label>
+      <label>Seed <input id="tr-seed" type="number" value="42"></label>
+      <button id="tr-run" class="primary">Train</button>
+    </div>
+    <div class="progress"><div id="tr-bar"></div></div>
+    <div class="grid2">
+      <div class="card"><h3>Loss (cross-entropy)</h3><div id="tr-loss"></div></div>
+      <div class="card"><h3>Accuracy</h3><div id="tr-acc"></div></div>
+    </div>
+    <div class="grid2">
+      <div class="card"><h3>Gradient size per layer (RMS of ‖dW‖ over the epoch's batches)</h3><div id="tr-grad"></div>
+        <p class="note">Gradients are large at the start and shrink as the loss flattens: the steps get smaller.</p></div>
+      <div class="card"><h3>Console</h3><pre id="tr-log" class="log"></pre></div>
+    </div>
+    <p class="note" id="tr-overfit"></p>
+  </section>
+
+  <section id="s6" class="step">
+    <h2><span class="num">6</span> Feedforward on one example</h2>
+    <p class="explain">The trained network applied to a single validation example. Layer by layer:
+      <code class="f">Z = A_prev · W + b</code>, then <code class="f">A = f(Z)</code>. The last layer applies
+      <code class="f">softmax(z)_k = e^{z_k} / Σ_j e^{z_j}</code>. Colours: blue = negative, red = positive.</p>
+    <div class="controls">
+      <label>Validation example # <input id="ff-index" type="number" value="0" min="0"></label>
+      <button id="ff-prev">◀</button><button id="ff-next">▶</button>
+      <button id="ff-wrong">Show a misclassified one</button>
+    </div>
+    <div id="ff-body"><p class="muted">Train the network first (step 5).</p></div>
+  </section>
+
+  <section id="s7" class="step">
+    <h2><span class="num">7</span> Backpropagation and the weight update</h2>
+    <p class="explain">The chain rule, applied from the output back to the input. For softmax + cross-entropy the error
+      of the output layer is simply <code class="f">dZ = P − Y</code>. Each layer then computes
+      <code class="f">dW = A_prevᵀ · dZ</code>, <code class="f">db = Σ dZ</code> and passes the error down:
+      <code class="f">dZ_prev = (dZ · Wᵀ) ⊙ f′(Z_prev)</code>. Shown for the example of step 6.</p>
+    <div id="bp-body"><p class="muted">Train the network first (step 5).</p></div>
+  </section>
+
+  <section id="s8" class="step">
+    <h2><span class="num">8</span> Prediction and evaluation</h2>
+    <p class="explain">The prediction program loads the saved model (topology + weights + normalisation) and the data,
+      predicts <code>P(M)</code> for each example and evaluates it with the <b>binary cross-entropy</b> from the subject:
+      <code class="f">E = −1/N Σ [ yₙ log pₙ + (1 − yₙ) log(1 − pₙ) ]</code>. Confident mistakes are punished
+      the hardest. Program: <code>app/predict.py</code>.</p>
+    <div id="pr-body"><p class="muted">Train the network first (step 5).</p></div>
+  </section>
+
+</main>
+<footer class="wrap muted">Project ft_multilayer_perceptron · numpy only, no ML libraries</footer>
+<script src="app.js"></script>
+</body>
+</html>

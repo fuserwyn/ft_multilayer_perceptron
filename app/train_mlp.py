@@ -12,11 +12,15 @@ class TrainingProgram:
         self.args = args
 
     def load_sets(self):
+        args = self.args
         try:
-            train = Dataset.read(self.args.train)
-            valid = Dataset.read(self.args.valid)
+            if args.dataset:
+                train, valid = Dataset.read(args.dataset).stratified_split(args.valid_ratio, args.seed)
+            else:
+                train = Dataset.read(args.train)
+                valid = Dataset.read(args.valid)
         except (OSError, ValueError) as e:
-            sys.exit(f'error: {e}\n(run app/split_data.py first)')
+            sys.exit(f'error: {e}\n(pass --dataset FILE, or run app/split_data.py first)')
         print(f'x_train shape : {train.X.shape}')
         print(f'x_valid shape : {valid.X.shape}')
         return train, valid
@@ -67,11 +71,14 @@ class TrainingProgram:
         trainer, history = self.train(model, train, valid)
         self.save_results(model, trainer, history)
 
-    @classmethod
-    def parse(cls):
+    @staticmethod
+    def build_parser():
         p = argparse.ArgumentParser(description='Train the multilayer perceptron.')
         p.add_argument('--train', default='data/data_train.csv', help='training set (default: data/data_train.csv)')
         p.add_argument('--valid', default='data/data_valid.csv', help='validation set (default: data/data_valid.csv)')
+        p.add_argument('--dataset', help='single CSV split here into train/validation (overrides --train/--valid)')
+        p.add_argument('--valid_ratio', '--valid-ratio', type=float, default=0.2,
+                       help='validation fraction when --dataset is used (default: 0.2)')
         p.add_argument('--layer', type=int, nargs='+', default=[24, 24],
                        help='hidden layer sizes, at least two (default: 24 24)')
         p.add_argument('--epochs', type=int, default=70, help='default: 70')
@@ -94,8 +101,12 @@ class TrainingProgram:
                        help='earlier history files to draw on the same learning curves')
         p.add_argument('--no_show', '--no-show', action='store_true',
                        help='save the learning curves without opening a window')
-        args = p.parse_args()
+        return p
 
+    @staticmethod
+    def validate(p, args):
+        if not 0.0 < args.valid_ratio < 1.0:
+            p.error('--valid_ratio must be in (0, 1)')
         if len(args.layer) < 2:
             p.error('--layer: the network needs at least two hidden layers')
         if any(n <= 0 for n in args.layer):
@@ -104,6 +115,12 @@ class TrainingProgram:
             p.error('--epochs, --batch_size and --learning_rate must be positive')
         if args.early_stopping < 0:
             p.error('--early_stopping patience must be >= 0 (0 disables it)')
+
+    @classmethod
+    def parse(cls):
+        p = cls.build_parser()
+        args = p.parse_args()
+        cls.validate(p, args)
         return cls(args)
 
     @classmethod

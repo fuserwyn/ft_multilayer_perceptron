@@ -1,0 +1,10 @@
+.git
+**/__pycache__
+.pytest_cache
+docs
+data/data_train.csv
+data/data_valid.csv
+saved_model.npz
+learning_curves.png
+training_history.csv
+*.npy
