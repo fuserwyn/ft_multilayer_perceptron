@@ -1,9 +1,10 @@
 from .activations import ACTIVATIONS, ReLU, Sigmoid, Softmax, Tanh
-from .dataset import Dataset
+from .data import Dataset, Normalizer
 from .initializers import WEIGHT_INITS
 from .layers import DenseLayer
-from .losses import LOSSES, BinaryCrossentropy, CategoricalCrossentropy, Metrics
-from .network import MLP, Normalizer
+from .losses import LOSSES, BinaryCrossentropy, CategoricalCrossentropy
+from .metrics import Metrics
+from .network import MLP
 from .optimizers import OPTIMIZERS, Adam, SGD
 from .training import EarlyStopping, History, LearningCurves, Trainer
 

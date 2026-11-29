@@ -1,0 +1,48 @@
+body.three { background: #070b16; }
+#scene { position: fixed; top: 0; bottom: 0; left: 0; width: 100%; height: 100%; display: block; z-index: 0; cursor: grab; touch-action: none; }
+#scene.drag { cursor: grabbing; }
+.three .bar { background: linear-gradient(rgba(7, 11, 22, .92), rgba(7, 11, 22, .55) 75%, transparent); padding-bottom: 6px; }
+
+.three .stage {
+  inset: 74px auto 66px 0; left: var(--dock); width: var(--story); padding: 16px 22px 30px; z-index: 5;
+  background: #070b16; border-right: 1px solid rgba(255, 255, 255, .06);
+  scrollbar-width: thin;
+}
+body.three { --dock: 24vw; --story: 27vw; }
+body.three.nocode { --dock: 0px; --story: 32vw; }
+.three .slide { display: block; max-width: none; }
+.three .slide h1 { font-size: 22px; }
+.three .lead { font-size: 13.5px; }
+.three .story { gap: 12px; }
+.three .formula { background: rgba(14, 20, 40, .8); }
+.three .f-gen, .three .f-sub, .three .f-res { font-size: 18px; white-space: normal; overflow-wrap: anywhere; }
+.three .formula.subst .f-sub, .three .formula.result .f-res { max-height: 260px; }
+.three .side { display: none; }
+
+.code-dock { position: fixed; left: 0; top: 74px; bottom: 66px; width: var(--dock); padding: 14px 0 6px 16px; z-index: 6; display: flex; }
+.code-dock .code-card { flex: 1; min-width: 0; display: flex; flex-direction: column; background: rgba(10, 14, 28, .94);
+  border: 1px solid var(--panel-line); border-radius: 14px; opacity: 1; transform: none; filter: none; }
+.code-dock .code-body { flex: 1; min-height: 0; display: flex; flex-direction: column; }
+.code-dock pre.code { max-height: none; flex: 1; font-size: 11.5px; line-height: 1.6; }
+.code-dock pre.code .ln { transition: background .3s, box-shadow .3s; }
+body.nocode .code-dock { display: none; }
+
+.caption {
+  position: fixed; bottom: 76px; right: 18px; max-width: min(460px, calc(100vw - var(--dock) - var(--story) - 36px)); z-index: 5;
+  padding: 10px 14px; border-radius: 12px; font-size: 14px; color: #dfe6ff;
+  background: rgba(10, 14, 28, .72); border: 1px solid rgba(255, 255, 255, .08); backdrop-filter: blur(6px);
+  opacity: 0; transform: translateY(6px); transition: opacity .5s, transform .5s;
+}
+.caption.on { opacity: 1; transform: none; }
+.caption b { color: var(--accent2); }
+
+@media (max-width: 1200px) { body.three { --dock: 28vw; --story: 32vw; } }
+@media (max-width: 900px) {
+  .three .stage { left: 0; width: 100%; inset: auto 0 62px 0; height: 52vh; background: rgba(7, 11, 22, .9); }
+  .code-dock, .caption { display: none; }
+}
+.three .formula { padding: 11px 14px 10px; }
+.three .f-label { font-size: 11px; }
+.three .f-link { float: none; display: block; margin: 2px 0 0; }
+.three .chip { font-size: 12.5px; }
+.code-dock .code-path { flex-wrap: wrap; row-gap: 2px; }

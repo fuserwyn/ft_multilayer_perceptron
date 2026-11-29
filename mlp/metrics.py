@@ -1,27 +1,6 @@
 import numpy as np
 
 
-class CategoricalCrossentropy:
-    EPS = 1e-15
-
-    def __call__(self, Y, P):
-        P = np.clip(P, self.EPS, 1.0)
-        return float(-np.mean(np.sum(Y * np.log(P), axis=1)))
-
-
-class BinaryCrossentropy:
-    EPS = 1e-15
-
-    def __call__(self, y, p):
-        p = np.clip(p, self.EPS, 1.0 - self.EPS)
-        return float(-np.mean(y * np.log(p) + (1 - y) * np.log(1 - p)))
-
-
-LOSSES = {
-    'categoricalCrossentropy': CategoricalCrossentropy(),
-}
-
-
 class Metrics:
     def __init__(self, y, pred):
         y = np.asarray(y).astype(int)

@@ -61,25 +61,37 @@ missing values, class balance and basic statistics.
 
 ```
 ft_multilayer_perceptron/
-├── data/data.csv            dataset from the subject
-├── mlp/                     the neural network library (numpy only)
-│   ├── dataset.py           Dataset: read/validate the CSV, one-hot labels, stratified split
-│   ├── activations.py       Sigmoid, Tanh, ReLU (+ derivatives), Softmax
-│   ├── initializers.py      heUniform, heNormal, xavierUniform
-│   ├── layers.py            DenseLayer: forward Z = A·W + b, backward dW, db, dA
-│   ├── losses.py            CategoricalCrossentropy, BinaryCrossentropy, Metrics (precision, recall, F1)
-│   ├── optimizers.py        SGD (plain gradient descent), Adam
-│   ├── network.py           MLP: layers, Normalizer, forward, backward, step, save/load
-│   └── training.py          Trainer (epochs, mini-batches), EarlyStopping, History, LearningCurves
-├── app/                     the three programs required by the subject
-│   ├── split_data.py        program 1: dataset -> data_train.csv + data_valid.csv
-│   ├── train_mlp.py         program 2: train, print metrics per epoch, save model, show curves
-│   ├── predict.py           program 3: load model + dataset, predict, binary cross-entropy
-│   ├── prepare_data.py      dataset exploration
-│   └── printer.py           console output of prepare_data and predict
-├── visualizer/              step-by-step web visualizer (server + page)
-├── tests/                   unit tests, gradient check, end-to-end tests
-├── docs/                    subject and screenshots
+├── data/data.csv                     dataset from the subject
+├── mlp/                              the neural network library (numpy only, one class per module)
+│   ├── network.py                    MLP: layers, forward, backward, step, predict, save/load
+│   ├── metrics.py                    Metrics: confusion counts, precision, recall, F1
+│   ├── data/
+│   │   ├── dataset.py                Dataset: read/validate the CSV, one-hot labels, stratified split
+│   │   └── normalizer.py             Normalizer: z-score fitted on the training set
+│   ├── activations/
+│   │   ├── activation.py             Activation: base class (call + derivative)
+│   │   ├── sigmoid.py, tanh.py, relu.py
+│   │   └── softmax.py                Softmax of the output layer
+│   ├── initializers/                 he_uniform.py, he_normal.py, xavier_uniform.py
+│   ├── layers/dense_layer.py         DenseLayer: forward Z = A·W + b, backward dW, db, dA
+│   ├── losses/                       categorical_crossentropy.py, binary_crossentropy.py
+│   ├── optimizers/                   sgd.py, adam.py
+│   └── training/                     trainer.py, early_stopping.py, history.py, learning_curves.py
+├── app/                              the programs required by the subject
+│   ├── split_data.py                 program 1 (entry point -> app/data/data_splitter.py)
+│   ├── train_mlp.py                  program 2 (entry point -> app/training/training_program.py)
+│   ├── predict.py                    program 3 (entry point -> app/prediction/predictor.py)
+│   ├── prepare_data.py               dataset exploration (entry point -> app/data/dataset_report.py)
+│   ├── data/                         DataSplitter, DatasetReport
+│   ├── training/                     TrainingProgram: argument parsing, validation, training run
+│   ├── prediction/                   Predictor
+│   └── printers/                     DatasetPrinter, PredictionPrinter (console output)
+├── visualizer/
+│   ├── server.py                     entry point
+│   ├── backend/                      Handler (HTTP routes), Session, TourBuilder, CodeIndex
+│   └── static/                       explorer (index), presentation (tour, tour3d), source viewer (code), 3D walk (world)
+├── tests/                            unit tests (tests/components), gradient check, end-to-end tests
+├── docs/                             subject and screenshots
 ├── Dockerfile, requirements.txt, Makefile
 ```
 
@@ -91,7 +103,7 @@ make split          # program 1
 make train          # program 2  (metrics every epoch, then the learning curves window)
 make predict        # program 3  (binary cross-entropy on the validation set)
 make test
-make visual         # web visualizer on http://localhost:8000
+make visual         # web visualizer on http://localhost:8000 (presentation: /tour.html, in 3D: /tour3d.html)
 ```
 
 The same commands without `make`:
@@ -289,7 +301,7 @@ All five bonuses suggested by the subject are implemented and off by default:
 
 | bonus | how to use | code |
 |---|---|---|
-| more complex optimizer: **Adam** | `--optimizer adam --learning_rate 0.001` | `mlp/optimizers.py` |
+| more complex optimizer: **Adam** | `--optimizer adam --learning_rate 0.001` | `mlp/optimizers/adam.py` |
 | **several learning curves on the same graph** | `--compare run_a.csv run_b.csv` | `LearningCurves` |
 | **history of the metrics** | every epoch is written to `training_history.csv` | `History` |
 | **early stopping** | `--early_stopping 15` (restores the best weights) | `EarlyStopping` |
@@ -346,6 +358,59 @@ docker run --rm ft_mlp python app/train_mlp.py --dataset data/data.csv --no_show
 
 Full page: [docs/screenshots/visualizer_full.png](docs/screenshots/visualizer_full.png)
 
+### Presentation mode (`/tour.html`)
+
+An animated, step-by-step presentation of the whole algorithm, made for a defense or a talk.
+Open **http://localhost:8000/tour.html** (or the "▶ Presentation" link of the explorer).
+It trains the network if needed, picks one validation example and follows it through 20 slides:
+
+| chapter | slides |
+|---|---|
+| Data | dataset, stratified split (`round(357 × 0.2) = 71` …) |
+| Preprocessing | z-score with the real mean, std and value of the example |
+| Network | parameter count, He/Xavier initialisation bound |
+| Feedforward | one neuron's weighted sum, the activation, layer-by-layer matrices, **softmax** |
+| Loss | categorical cross-entropy, the same value with the subject's binary cross-entropy, the −log p curve |
+| Backpropagation | `P − Y` at the output, the gradient of one weight, the chain rule into the hidden layer |
+| Gradient descent | `w ← w − η·∂L/∂w` with numbers, the loss before/after one step |
+| Training | mini-batches and epochs, learning curves, Adam and early stopping |
+| Prediction | saving the model, binary cross-entropy on the validation set, confusion matrix, summary |
+
+Every formula appears in three stages: the general formula, then the **real numbers substituted**
+into it, then the result. Every formula is linked to the lines of code that compute it: hovering it highlights them. Every slide has an animated drawing and an **"In the code"** card showing
+the exact function that does the work (read live from the sources, e.g. `mlp/activations/softmax.py:8-10`),
+with a link that opens the whole module.
+
+Controls: `→` / space: next step, `←`: previous slide, `P`: autoplay, `F`: fullscreen, chapters in the top bar.
+`tour.html#9` opens slide 9; `tour.html?slide=9&reveal=all` shows it fully revealed.
+
+| Softmax | Backpropagation | Gradient descent |
+|---|---|---|
+| ![softmax](docs/screenshots/tour_softmax.png) | ![backprop](docs/screenshots/tour_backprop.png) | ![descent](docs/screenshots/tour_descent.png) |
+
+### Presentation in 3D (`/tour3d.html`)
+
+The same 20 slides, formulas and code cards, on top of a three.js scene of the **real trained network**
+(every sphere is a neuron coloured by its activation on the example, every line a weight: red positive, blue negative).
+The camera flies to the part of the network each slide talks about, and the scene acts it out:
+
+- the 569 patients as a point cloud, split into training / validation, squeezed by the z-score, one example flying into the inputs;
+- random weights flickering at initialisation;
+- all 30 inputs travelling into one neuron (dot size = `a·w`), its activation leaving to the next layer;
+- forward waves (blue) layer by layer, the output spheres growing to `P(B)` and `P(M)`, the target `Y` as a wireframe;
+- the error `P − Y` flowing back (red), one weight's gradient, the chain rule into a hidden neuron;
+- one gradient-descent step on a weight (it flips sign), batches and epochs, weights morphing from random to learned during the replayed training;
+- the 113 validation examples running to their predicted output.
+
+Layout: the source code on the left (the whole module, the current function lit up), the formulas in the middle,
+the 3D scene on the right. **Every formula has its own animation**, which plays while that formula is the current step;
+click a formula to replay it. **Hover a formula to highlight the exact lines of code that compute it** (the lines of
+the current step are highlighted automatically). Drag to rotate, wheel to zoom, `C` hides the code.
+
+| Weighted sum | Into the hidden layer | Gradient descent |
+|---|---|---|
+| ![neuron](docs/screenshots/tour3d_neuron.png) | ![backprop](docs/screenshots/tour3d_backprop.png) | ![descent](docs/screenshots/tour3d_descent.png) |
+
 ## 8. Tests
 
 ```bash
@@ -373,7 +438,7 @@ test part is between **0.056 and 0.094**.
 |---|---|
 | at least 2 hidden layers by default, changeable | default `--layer 24 24`; `--layer 24 24 24`; fewer than 2 is refused |
 | dataset split in train / validation | `app/split_data.py` (or `--dataset` in training) |
-| softmax on the output layer | `Softmax` in `mlp/activations.py`, used by the last `DenseLayer` |
+| softmax on the output layer | `Softmax` in `mlp/activations/softmax.py`, used by the last `DenseLayer` |
 | metrics displayed at each epoch | `epoch xx/yy - loss - val_loss - acc - val_acc - …` |
 | learning curves displayed at the end | loss and accuracy windows, training and validation (`learning_curves.png`) |
 | metrics adapted to binary classification | cross-entropy, accuracy, precision, recall, F1 |

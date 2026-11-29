@@ -1,6 +1,7 @@
 import numpy as np
 
-from .activations import Softmax
+
+from ..activations import Softmax
 
 
 class DenseLayer:

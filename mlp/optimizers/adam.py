@@ -1,13 +1,6 @@
 import numpy as np
 
 
-class SGD:
-    def step(self, layers, dW, db, learning_rate):
-        for layer, grad_w, grad_b in zip(layers, dW, db):
-            layer.W -= learning_rate * grad_w
-            layer.b -= learning_rate * grad_b
-
-
 class Adam:
     def __init__(self, beta1=0.9, beta2=0.999, eps=1e-8):
         self.beta1 = beta1
@@ -36,9 +29,3 @@ class Adam:
             vb = self.vb[i] / (1.0 - b2 ** t)
             layer.W -= learning_rate * mW / (np.sqrt(vW) + eps)
             layer.b -= learning_rate * mb / (np.sqrt(vb) + eps)
-
-
-OPTIMIZERS = {
-    'sgd': SGD,
-    'adam': Adam,
-}

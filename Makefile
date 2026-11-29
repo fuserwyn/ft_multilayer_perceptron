@@ -11,7 +11,8 @@ TRAIN_CSV = data/data_train.csv
 VALID_CSV = data/data_valid.csv
 MODEL     = saved_model.npz
 
-.PHONY: all install explore split train predict test visual docker-build docker-visual docker-pipeline docker-test clean fclean re help
+.PHONY: all install explore split train predict test visual docker-build docker-visual docker-pipeline docker-test clean fclean re help \
+	eval-split eval-train eval-predict eval
 
 all: predict
 
@@ -39,6 +40,21 @@ train: $(TRAIN_CSV)
 
 predict: $(MODEL)
 	$(PYTHON) app/predict.py --model $(MODEL) --dataset $(VALID_CSV)
+
+# Defense run. evaluation.py leaves data/data_training.csv and data/data_test.csv.
+EVAL_TRAIN ?= data/data_training.csv
+EVAL_TEST  ?= data/data_test.csv
+
+eval-split:
+	$(PYTHON) app/split_data.py --dataset $(EVAL_TRAIN) --seed $(SEED)
+
+eval-train:
+	$(PYTHON) app/train_mlp.py
+
+eval-predict:
+	$(PYTHON) app/predict.py --dataset $(EVAL_TEST)
+
+eval: eval-split eval-train eval-predict
 
 test:
 	$(PYTHON) tests/test_mlp.py
@@ -78,6 +94,10 @@ help:
 	@echo "make train     train and save saved_model.npz   (ARGS='--layer 24 24 24 --epochs 84')"
 	@echo "               bonus: ARGS='--optimizer adam --learning_rate 0.001 --early_stopping 15'"
 	@echo "make predict   evaluate the model on data/data_valid.csv"
+	@echo "make eval-split    defense: split data/data_training.csv"
+	@echo "make eval-train    defense: python3 app/train_mlp.py"
+	@echo "make eval-predict  defense: predict on data/data_test.csv"
+	@echo "make eval          those three, in order"
 	@echo "make test      unit tests, gradient check, end-to-end tests"
 	@echo "make visual   step-by-step web visualizer on http://localhost:8000"
 	@echo "make docker-visual    same visualizer inside a Docker container"
