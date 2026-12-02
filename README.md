@@ -103,7 +103,7 @@ make split          # program 1
 make train          # program 2  (metrics every epoch, then the learning curves window)
 make predict        # program 3  (binary cross-entropy on the validation set)
 make test
-make visual         # web visualizer on http://localhost:8000 (presentation: /tour.html, in 3D: /tour3d.html)
+make visual         # web visualizer on http://127.0.0.1:8042 (presentation: /tour.html, in 3D: /tour3d.html)
 ```
 
 The same commands without `make`:
@@ -337,11 +337,11 @@ A web page that runs the pipeline with the project's own `mlp` package and **sho
 8. **Prediction**: binary cross-entropy (and the grade it gives on the evaluation scale), accuracy, precision/recall/F1, confusion matrix, distribution of `P(M)`, the examples that cost the most and the misclassified ones (click to open them in steps 6–7).
 
 ```bash
-make visual                         # local, http://localhost:8000
-make docker-visual                  # in a container, http://localhost:8000
+make visual                         # local, http://127.0.0.1:8042
+make docker-visual                  # in a container, http://127.0.0.1:8042
 # or by hand
 docker build -t ft_mlp .
-docker run --rm -it -p 8000:8000 ft_mlp
+docker run --rm -it -p 8042:8000 ft_mlp
 ```
 
 The programs and the tests also run in the container:
@@ -361,7 +361,7 @@ Full page: [docs/screenshots/visualizer_full.png](docs/screenshots/visualizer_fu
 ### Presentation mode (`/tour.html`)
 
 An animated, step-by-step presentation of the whole algorithm, made for a defense or a talk.
-Open **http://localhost:8000/tour.html** (or the "▶ Presentation" link of the explorer).
+Open **http://127.0.0.1:8042/tour.html** (or the "▶ Presentation" link of the explorer).
 It trains the network if needed, picks one validation example and follows it through 20 slides:
 
 | chapter | slides |

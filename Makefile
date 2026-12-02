@@ -61,7 +61,7 @@ test:
 	$(PYTHON) tests/test_components.py
 
 # Step-by-step web visualizer on http://localhost:$(PORT)
-PORT  ?= 8000
+PORT  ?= 8042
 IMAGE ?= ft_mlp
 
 visual:
@@ -99,7 +99,7 @@ help:
 	@echo "make eval-predict  defense: predict on data/data_test.csv"
 	@echo "make eval          those three, in order"
 	@echo "make test      unit tests, gradient check, end-to-end tests"
-	@echo "make visual   step-by-step web visualizer on http://localhost:8000"
+	@echo "make visual   step-by-step web visualizer on http://127.0.0.1:8042  (PORT=... to change)"
 	@echo "make docker-visual    same visualizer inside a Docker container"
 	@echo "make docker-pipeline  split + train + predict inside the container"
 	@echo "make docker-test      run the tests inside the container"
