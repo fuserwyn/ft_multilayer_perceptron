@@ -22,6 +22,8 @@ It reads measurements of breast cell nuclei and predicts whether a tumour is
 
 ---
 
+See also: [call tree of the project with theory](docs/call_tree.md).
+
 ## 1. The dataset
 
 `data/data.csv` is the **Wisconsin Diagnostic Breast Cancer** dataset provided with the subject:
