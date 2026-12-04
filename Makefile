@@ -11,7 +11,7 @@ TRAIN_CSV = data/data_train.csv
 VALID_CSV = data/data_valid.csv
 MODEL     = saved_model.npz
 
-.PHONY: all install explore split train predict test visual docker-build docker-visual docker-pipeline docker-test clean fclean re help \
+.PHONY: all install explore split train adam early compare predict test visual docker-build docker-visual docker-pipeline docker-test clean fclean re help \
 	eval-split eval-train eval-predict eval
 
 all: predict
@@ -37,6 +37,25 @@ $(MODEL): $(TRAIN_CSV) $(VALID_CSV) app/train_mlp.py $(MLP_SRC)
 # `make train` always retrains (handy to try other hyper-parameters through ARGS)
 train: $(TRAIN_CSV)
 	$(PYTHON) app/train_mlp.py --train $(TRAIN_CSV) --valid $(VALID_CSV) --seed $(SEED) --model $(MODEL) $(ARGS)
+
+# Bonus: Adam instead of SGD
+adam: $(TRAIN_CSV)
+	$(PYTHON) app/train_mlp.py --train $(TRAIN_CSV) --valid $(VALID_CSV) --seed $(SEED) --model $(MODEL) \
+		--optimizer adam --learning_rate 0.001 --history run_adam.csv $(ARGS)
+
+# Bonus: early stopping (restore best weights when val_loss stalls)
+early: $(TRAIN_CSV)
+	$(PYTHON) app/train_mlp.py --train $(TRAIN_CSV) --valid $(VALID_CSV) --seed $(SEED) --model $(MODEL) \
+		--early_stopping 10 $(ARGS)
+
+# Bonus: two runs (SGD + Adam), then one plot with both histories
+compare: $(TRAIN_CSV)
+	$(PYTHON) app/train_mlp.py --train $(TRAIN_CSV) --valid $(VALID_CSV) --seed $(SEED) --model $(MODEL) \
+		--no_show --history run_sgd.csv
+	$(PYTHON) app/train_mlp.py --train $(TRAIN_CSV) --valid $(VALID_CSV) --seed $(SEED) --model $(MODEL) \
+		--optimizer adam --learning_rate 0.001 --no_show --history run_adam.csv
+	$(PYTHON) app/train_mlp.py --train $(TRAIN_CSV) --valid $(VALID_CSV) --seed $(SEED) --model $(MODEL) \
+		--compare run_sgd.csv run_adam.csv $(ARGS)
 
 predict: $(MODEL)
 	$(PYTHON) app/predict.py --model $(MODEL) --dataset $(VALID_CSV)
@@ -80,7 +99,8 @@ docker-test: docker-build
 	docker run --rm $(IMAGE) sh -c "python tests/test_mlp.py && python tests/test_components.py"
 
 clean:
-	rm -rf __pycache__ mlp/__pycache__ app/__pycache__ tests/__pycache__ visualizer/__pycache__ .pytest_cache learning_curves.png training_history.csv
+	rm -rf __pycache__ mlp/__pycache__ app/__pycache__ tests/__pycache__ visualizer/__pycache__ .pytest_cache \
+		learning_curves.png training_history.csv run_sgd.csv run_adam.csv
 
 fclean: clean
 	rm -f $(TRAIN_CSV) $(VALID_CSV) $(MODEL)
@@ -93,6 +113,9 @@ help:
 	@echo "make split     data/data.csv -> data/data_train.csv + data/data_valid.csv"
 	@echo "make train     train and save saved_model.npz   (ARGS='--layer 24 24 24 --epochs 84')"
 	@echo "               bonus: ARGS='--optimizer adam --learning_rate 0.001 --early_stopping 15'"
+	@echo "make adam      bonus: train with Adam (lr 0.001), history -> run_adam.csv"
+	@echo "make early     bonus: train with early stopping (patience 10)"
+	@echo "make compare   bonus: SGD + Adam histories on one learning-curves plot"
 	@echo "make predict   evaluate the model on data/data_valid.csv"
 	@echo "make eval-split    defense: split data/data_training.csv"
 	@echo "make eval-train    defense: python3 app/train_mlp.py"
