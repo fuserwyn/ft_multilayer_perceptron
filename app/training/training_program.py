@@ -56,8 +56,10 @@ class TrainingProgram:
             sys.exit(f'error: {e}')
         print(f"> metrics history saved to '{args.history}'")
         best = trainer.early.best_epoch if args.early_stopping else None
+        history_name = args.history.rsplit('/', 1)[-1].removesuffix('.csv')
+        current_name = history_name if history_name != 'training_history' else args.optimizer
         try:
-            LearningCurves(history, args.compare, best).save(args.plot, show=not args.no_show)
+            LearningCurves(history, args.compare, best, current_name).save(args.plot, show=not args.no_show)
         except (OSError, ValueError) as e:
             sys.exit(f'error: {e}')
 
