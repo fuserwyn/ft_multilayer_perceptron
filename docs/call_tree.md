@@ -1,7 +1,5 @@
 # Call tree of the project, with theory
 
-[Русская версия](call_tree.ru.md)
-
 Programs run in this order: **explore → split → train → predict**. The visualizer is separate.
 
 ```
