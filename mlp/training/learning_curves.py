@@ -41,8 +41,16 @@ class LearningCurves:
             prev = History.load(other)
             style = styles[i % len(styles)]
             markevery = max(1, len(prev['epoch']) // 12)
+            if 'loss' in prev.columns:
+                ax1.plot(prev['epoch'], prev['loss'], ls='-', lw=1.4, alpha=0.85,
+                         markevery=markevery, markersize=4,
+                         label=f'{name} · train loss', **style)
             ax1.plot(prev['epoch'], prev['val_loss'], ls=':', lw=1.8, markevery=markevery,
                      markersize=5, label=f'{name} · validation loss', **style)
+            if 'acc' in prev.columns:
+                ax2.plot(prev['epoch'], prev['acc'], ls='-', lw=1.4, alpha=0.85,
+                         markevery=markevery, markersize=4,
+                         label=f'{name} · train acc', **style)
             if 'val_acc' in prev.columns:
                 ax2.plot(prev['epoch'], prev['val_acc'], ls=':', lw=1.8, markevery=markevery,
                          markersize=5, label=f'{name} · validation acc', **style)
