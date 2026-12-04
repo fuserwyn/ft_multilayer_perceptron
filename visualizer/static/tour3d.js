@@ -1,5 +1,18 @@
 (() => {
   const byId = (id) => document.getElementById(id);
+  const fail = (msg) => {
+    const loading = byId('loading');
+    if (loading) {
+      loading.hidden = false;
+      loading.textContent = msg;
+    }
+    const canvas = byId('scene');
+    if (canvas) canvas.style.display = 'none';
+  };
+  if (typeof THREE === 'undefined') {
+    fail('Three.js failed to load (vendor/three.min.js). Rebuild the Docker image or check the network tab.');
+    return;
+  }
   const V3 = THREE.Vector3;
   const canvas = byId('scene');
 
@@ -7,7 +20,7 @@
   try {
     renderer = new THREE.WebGLRenderer({ canvas, antialias: true, preserveDrawingBuffer: true });
   } catch (e) {
-    canvas.style.display = 'none';
+    fail('WebGL is unavailable in this browser. Try Chrome/Firefox, or open /tour.html for the 2D presentation.');
     return;
   }
   renderer.setPixelRatio(Math.min(2, window.devicePixelRatio || 1));

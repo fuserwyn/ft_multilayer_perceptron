@@ -88,7 +88,8 @@ docker-build:
 	docker build -t $(IMAGE) .
 
 docker-visual: docker-build
-	docker run --rm -it -p $(PORT):8000 $(IMAGE)
+	@echo "3D visualizer: http://127.0.0.1:$(PORT)/tour3d.html"
+	docker run --rm -it -e PUBLIC_PORT=$(PORT) -p $(PORT):8000 $(IMAGE)
 
 docker-pipeline: docker-build
 	docker run --rm $(IMAGE) sh -c "python app/split_data.py && python app/train_mlp.py --no_show $(ARGS) && python app/predict.py"

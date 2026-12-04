@@ -37,7 +37,9 @@ def main():
     except OSError as e:
         sys.exit(f'error: cannot listen on {args.host}:{args.port}: {e}')
     shown = '127.0.0.1' if args.host in ('0.0.0.0', '127.0.0.1') else args.host
-    url = f'http://{shown}:{args.port}'
+    # Docker maps host PORT -> container port; print the host-facing one when set.
+    public_port = int(os.environ.get('PUBLIC_PORT', args.port))
+    url = f'http://{shown}:{public_port}'
     print(f'visualizer running on {url}/tour3d.html  (Ctrl+C to stop)', flush=True)
     try:
         server.serve_forever()
