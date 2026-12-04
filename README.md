@@ -282,6 +282,26 @@ noisy but frequent steps, the whole set gives exact but rare steps.
 - learning rate too large → the loss oscillates or diverges;
 - learning rate too small → training is very slow.
 
+
+#### How to read the gradient
+
+For every weight, on every mini-batch:
+
+1. Backpropagation computes the derivative `∂L/∂w`.
+2. Look at its **sign**: it gives the direction.
+
+| derivative `∂L/∂w` | what it means | what happens to the weight |
+|---|---|---|
+| positive | the weight grows → the loss grows | the weight **decreases** |
+| negative | the weight grows → the loss falls | the weight **increases** |
+| about 0 | the slope is flat | it hardly changes |
+
+3. The step is `learning_rate × ∂L/∂w`, and it is subtracted: `w ← w − learning_rate · ∂L/∂w`.
+
+The size or sign of the weight itself does not decide the direction, only the derivative does.
+Example from a trained model: `w = −0.0022`, `∂L/∂w = −0.0821` (negative, so the weight increases):
+`w' = −0.0022 − 0.0314 × (−0.0821) ≈ 0.0004`, and the loss on that example drops from 0.1103 to 0.0967.
+
 ### 5.8 One training step, all together
 ```
 batch X, Y

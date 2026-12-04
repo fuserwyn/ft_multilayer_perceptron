@@ -205,6 +205,18 @@ Optional. It trains nothing and saves nothing; it only prints facts about the da
     - Does: `W ← W − η·dW`, `b ← b − η·db`.
     - Theory: **gradient descent**. The gradient points where the error grows, so the step goes the opposite way. `η` (learning rate) sets the step length: too large overshoots the minimum, too small learns too slowly.
 
+    - **How to read the gradient** (for every weight, on every mini-batch):
+      1. Take its derivative `∂L/∂w` from backpropagation.
+      2. Look at the sign, it gives the direction:
+
+         | derivative `∂L/∂w` | what it means | what happens to the weight |
+         |---|---|---|
+         | positive | the weight grows → the loss grows | the weight **decreases** |
+         | negative | the weight grows → the loss falls | the weight **increases** |
+         | about 0 | the slope is flat | it hardly changes |
+
+      3. Subtract the step: `w ← w − η·∂L/∂w`. The weight itself does not decide the direction, only the derivative does.
+
   - [**Adam.step()**](../mlp/optimizers/adam.py#L12-L31) (bonus, `--optimizer adam`)
     - Does: keeps, for every parameter, the average gradient and the average squared gradient.
     - Theory: `m ← β₁m + (1−β₁)g`, `v ← β₂v + (1−β₂)g²`, bias correction `m̂ = m/(1−β₁ᵗ)`, `v̂ = v/(1−β₂ᵗ)`, step `w ← w − η·m̂/(√v̂ + ε)`. `m` gives momentum, `v` adapts the step size of each weight.
