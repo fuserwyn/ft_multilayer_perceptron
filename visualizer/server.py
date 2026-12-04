@@ -38,10 +38,7 @@ def main():
         sys.exit(f'error: cannot listen on {args.host}:{args.port}: {e}')
     shown = '127.0.0.1' if args.host in ('0.0.0.0', '127.0.0.1') else args.host
     url = f'http://{shown}:{args.port}'
-    print(f'visualizer running on {url}  (Ctrl+C to stop)\n'
-          f'  explorer      {url}/\n'
-          f'  presentation  {url}/tour.html\n'
-          f'  3D            {url}/tour3d.html', flush=True)
+    print(f'visualizer running on {url}/tour3d.html  (Ctrl+C to stop)', flush=True)
     try:
         server.serve_forever()
     except KeyboardInterrupt:
