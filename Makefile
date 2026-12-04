@@ -48,14 +48,12 @@ early: $(TRAIN_CSV)
 	$(PYTHON) app/train_mlp.py --train $(TRAIN_CSV) --valid $(VALID_CSV) --seed $(SEED) --model $(MODEL) \
 		--early_stopping 10 $(ARGS)
 
-# Bonus: two runs (SGD + Adam), then one plot with both histories
+# Bonus: SGD history, then Adam as the current run with SGD overlaid (no duplicate curves)
 compare: $(TRAIN_CSV)
 	$(PYTHON) app/train_mlp.py --train $(TRAIN_CSV) --valid $(VALID_CSV) --seed $(SEED) --model $(MODEL) \
 		--no_show --history run_sgd.csv
 	$(PYTHON) app/train_mlp.py --train $(TRAIN_CSV) --valid $(VALID_CSV) --seed $(SEED) --model $(MODEL) \
-		--optimizer adam --learning_rate 0.001 --no_show --history run_adam.csv
-	$(PYTHON) app/train_mlp.py --train $(TRAIN_CSV) --valid $(VALID_CSV) --seed $(SEED) --model $(MODEL) \
-		--compare run_sgd.csv run_adam.csv $(ARGS)
+		--optimizer adam --learning_rate 0.001 --history run_adam.csv --compare run_sgd.csv $(ARGS)
 
 predict: $(MODEL)
 	$(PYTHON) app/predict.py --model $(MODEL) --dataset $(VALID_CSV)
